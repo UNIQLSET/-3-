@@ -71,6 +71,7 @@ html[data-theme="dark"]{
 html,body{ margin:0; padding:0; }
 body{
   touch-action:pan-x pan-y;
+  padding-bottom:env(safe-area-inset-bottom, 0px);
   background:linear-gradient(180deg, color-mix(in srgb, var(--teal-bg) 28%, var(--paper)) 0, var(--paper) 280px);
   color:var(--ink);
   font-family:var(--font-sans);
@@ -1211,12 +1212,6 @@ html:not([data-theme="dark"]) .theme-svg .moon{ display:none; }
   fill:var(--primary);
 }
 .app-info-close:hover,.app-info-contact:hover{ background:var(--teal-bg); }
-.ios-features button.app-info-contact{ cursor:pointer; }
-.ios-features button.app-info-contact + button{ margin-top:8px; }
-.ios-features button.app-info-contact:disabled{ opacity:.55; cursor:default; }
-.ios-features button[aria-pressed="true"]{ background:var(--teal-bg); border-color:var(--teal); }
-.ios-features button[hidden]{ display:none; }
-.ios-features [role="status"]:empty{ display:none; }
 .app-info :is(button,a,input):focus-visible{
   outline:2px solid var(--teal);
   outline-offset:2px;
@@ -1565,64 +1560,6 @@ body.is-current-week .week-head .week-month{
   }
 }
 
-/* Нижняя навигация приложения */
-:root{
-  --page-nav-bottom:calc(12px + env(safe-area-inset-bottom, 0px));
-  --page-nav-clearance:calc(74px + var(--page-nav-bottom));
-}
-body{ padding-bottom:var(--page-nav-clearance); }
-.page-nav{
-  position:fixed;
-  z-index:30;
-  inset-inline:12px;
-  bottom:var(--page-nav-bottom);
-  max-width:366px;
-  margin-inline:auto;
-  display:grid;
-  width:fit-content;
-  gap:4px;
-  padding:5px;
-  border:1px solid var(--line);
-  border-radius:var(--radius);
-  background:var(--paper-card);
-  background:color-mix(in srgb, var(--paper-card) 88%, transparent);
-  -webkit-backdrop-filter:blur(18px);
-  backdrop-filter:blur(18px);
-  box-shadow:0 5px 22px rgb(0 0 0 / .14);
-}
-.page-nav a{
-  display:flex;
-  min-height:48px;
-  padding:4px 16px;
-  align-items:center;
-  justify-content:center;
-  gap:7px;
-  border-radius:var(--control-radius);
-  color:var(--ink-soft);
-  font-size:.875rem;
-  font-weight:600;
-  line-height:1.15;
-  text-decoration:none;
-}
-.page-nav a[hidden]{ display:none; }
-.page-nav a[aria-current="page"]{
-  background:var(--teal-bg);
-  color:var(--teal);
-}
-.page-nav a:focus-visible{
-  outline:2px solid var(--teal);
-  outline-offset:-2px;
-}
-.page-nav svg{
-  flex:none;
-  width:20px;
-  height:20px;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.8;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-}
 .attendance-title{
   margin:8px 0 0;
   font-size:clamp(1.7rem, 4vw, 2.35rem);
@@ -2185,7 +2122,7 @@ details[open] > .attendance-disclosure::before{ transform:translateY(-2px) rotat
   .attendance-mark-card{ padding:14px; }
   .attendance-mark-fields{ grid-template-columns:minmax(0, 1fr); gap:10px; }
   .attendance-reason-field{ padding:10px; }
-  .attendance-reason-field textarea{ scroll-margin-block:12px var(--page-nav-clearance); }
+  .attendance-reason-field textarea{ scroll-margin-block:12px calc(12px + env(safe-area-inset-bottom, 0px)); }
   .attendance-mark-actions button{ flex:1 1 auto; }
   .attendance-calendar{
     inset:auto 0 0;

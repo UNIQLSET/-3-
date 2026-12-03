@@ -2,8 +2,8 @@
 import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek as MAX, scheduleStart } from './schedule.js';
 
 (() => {
-  const pageLinks = document.querySelectorAll('.page-nav a');
-
+  const schedulePage = document.getElementById('schedule-page');
+  const attendancePage = document.getElementById('attendance-page');
   const headerMenu = document.getElementById('header-menu');
   const menuToggle = document.getElementById('header-menu-toggle');
   const menuContent = document.getElementById('header-menu-content');
@@ -13,25 +13,16 @@ import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek 
   let pageAnimation;
 
   function updatePageNavigation(animate = false) {
-    const activeHash = location.hash === '#attendance' ? '#attendance' : '#timetable';
-    switcher.hidden = activeHash !== '#timetable';
-    const previousLink = Array.from(pageLinks).find(link => link.getAttribute('aria-current') === 'page');
-    let activePage;
+    const inAttendance = location.hash === '#attendance';
+    const pageChanged = schedulePage.hidden !== inAttendance;
+    schedulePage.hidden = inAttendance;
+    switcher.hidden = inAttendance;
+    attendancePage.hidden = !inAttendance;
 
-    for (const link of pageLinks) {
-      const active = link.hash === activeHash;
-      const page = document.getElementById(link.getAttribute('aria-controls'));
-      page.hidden = !active;
-      if (active) {
-        activePage = page;
-        link.setAttribute('aria-current', 'page');
-      } else {
-        link.removeAttribute('aria-current');
-      }
-    }
-    if (animate && activePage && previousLink?.hash !== activeHash && !reducedMotion.matches) {
+    if (animate && pageChanged && !reducedMotion.matches) {
       pageAnimation?.cancel();
-      const offset = activeHash === '#attendance' ? 10 : -10;
+      const activePage = inAttendance ? attendancePage : schedulePage;
+      const offset = inAttendance ? 10 : -10;
       pageAnimation = activePage.querySelector('.wrap').animate(
         [{opacity: .55, transform: `translateX(${offset}px)`}, {opacity: 1, transform: 'translateX(0)'}],
         {duration: 190, easing: 'ease-out'}
@@ -84,46 +75,6 @@ import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek 
     if (event.clientX < left || event.clientX > right ||
         event.clientY < top || event.clientY > bottom) infoDialog.close();
   });
-
-  const iosBridge = window.webkit?.messageHandlers?.scheduleIOS;
-  const iosDialog = document.getElementById('ios-features');
-  const iosStatus = document.getElementById('ios-activity-status');
-  const iosAuto = document.getElementById('ios-auto-activity');
-  const iosStop = document.getElementById('ios-stop-activity');
-  const iosPreview = document.getElementById('ios-preview-activity');
-  let iosBusy = false;
-
-  document.getElementById('ios-features-button').addEventListener('click', () => {
-    iosDialog.showModal();
-    if (iosBridge) void iosAction('status');
-  });
-  iosDialog.addEventListener('close', () => menuToggle.focus({preventScroll: true}));
-  if (iosBridge) {
-    document.getElementById('ios-browser-note').hidden = true;
-    document.getElementById('ios-native-controls').hidden = false;
-    iosAuto.addEventListener('click', () => iosAction('toggleAuto'));
-    iosStop.addEventListener('click', () => iosAction('stop'));
-    iosPreview.addEventListener('click', () => iosAction('preview'));
-  }
-
-  async function iosAction(action) {
-    if (iosBusy) return;
-    iosBusy = true;
-    for (const button of [iosAuto, iosStop, iosPreview]) button.disabled = true;
-    iosStatus.textContent = '';
-    try {
-      const result = await iosBridge.postMessage({action});
-      iosStatus.textContent = result.message;
-      iosAuto.setAttribute('aria-pressed', String(result.autoEnabled));
-      iosStop.hidden = !result.active;
-      iosPreview.hidden = !result.preview;
-    } catch (error) {
-      iosStatus.textContent = error.message || 'Не удалось связаться с приложением.';
-    } finally {
-      iosBusy = false;
-      for (const button of [iosAuto, iosStop, iosPreview]) button.disabled = false;
-    }
-  }
 
   // ─── КОНФИГУРАЦИЯ ФАКУЛЬТЕТОВ ───────────────────────────────────
   const FACULTIES = [
@@ -218,25 +169,25 @@ import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek 
   const scheduleStartTime = Date.parse(scheduleStart);
 
   function selectSharedSchedule() {
-    if (location.hash === '#attendance') return;
+    if (location.hash === '#attendance') return false;
     const params = new URLSearchParams(location.search);
     const group = params.get('group');
     const date = params.get('date');
-    if (!group || (!date && !iosBridge)) return;
+    if (!group || !isCalendarDate(date)) return false;
+
+    const elapsed = (Date.parse(date) - scheduleStartTime) / dayMs;
+    const sharedWeek = Math.floor(elapsed / 7);
+    const sharedDay = DAYS[elapsed % 7];
+    if (sharedWeek < 0 || sharedWeek > MAX || !sharedDay) return false;
+
     const faculty = FACULTIES.find(f => f.courses.some(c => c.groups.includes(group)));
-    if (!faculty) return;
-    if (date) {
-      if (!isCalendarDate(date)) return;
-      const elapsed = (Date.parse(date) - scheduleStartTime) / dayMs;
-      const sharedWeek = Math.floor(elapsed / 7);
-      const sharedDay = DAYS[elapsed % 7];
-      if (sharedWeek < 0 || sharedWeek > MAX || !sharedDay) return;
-      set('week-' + sharedWeek);
-      set('day-' + sharedDay);
-    }
+    if (!faculty) return false;
     state.faculty = faculty.id;
     state.course = faculty.courses.find(c => c.groups.includes(group)).id;
     state.group = group;
+    set('week-' + sharedWeek);
+    set('day-' + sharedDay);
+    return true;
   }
 
   const shareStatus = document.getElementById('share-status');
@@ -293,11 +244,6 @@ import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek 
       `<button type="button" class="switcher-tab" aria-pressed="${g === state.group}" data-group="${g}">${g}</button>`
     ).join('');
     $('#schedule-group-label').textContent = `Группа ${state.group}`;
-    if (iosBridge) {
-      iosBridge.postMessage({action: 'sync', snapshot: iosScheduleSnapshot()}).catch(error => {
-        console.warn('Не удалось передать расписание виджету iOS:', error);
-      });
-    }
   }
 
   switcher.addEventListener('click', event => {
@@ -386,33 +332,6 @@ function splitLocation(subject, details) {
     details = clean(details);
   }
   return { subject, details, locations: [...new Set(locations)] };
-}
-
-function iosScheduleSnapshot() {
-  const plainText = document.createElement('template');
-  const lessons = [];
-  for (let week = 0; week <= MAX; week++) {
-    for (const [index, day] of DAYS.entries()) {
-      const row = findScheduleRow(state.group, day, week);
-      if (!row?.[3]?.length) continue;
-      const date = new Date(scheduleStartTime + (week * 7 + index) * dayMs).toISOString().slice(0, 10);
-      // Занятия проходят по времени Минска (UTC+3).
-      const midnight = Date.parse(`${date}T00:00:00+03:00`);
-      for (const [, number, , subject, details] of row[3]) {
-        if (!TIMES[number]) continue;
-        const [start, end] = TIMES[number];
-        const content = splitLocation(...splitSubject(subject, details));
-        plainText.innerHTML = content.subject.replace(/<br\s*\/?>/gi, ' ');
-        const title = plainText.content.textContent.trim();
-        if (!title) continue;
-        lessons.push({
-          date, subject: title, location: content.locations.join(' · '),
-          start: midnight + start * 60000, end: midnight + end * 60000
-        });
-      }
-    }
-  }
-  return {group: state.group, lessons: lessons.sort((a, b) => a.start - b.start)};
 }
 
 function parseSubjectForQuestions(subject, details) {
@@ -949,8 +868,7 @@ document.getElementById('schedule')?.addEventListener('click', e => {
 
 // ─── ИНИЦИАЛИЗАЦИЯ ────────────────────────────────────────────
 const n = new Date();
-selectDefaultDate(n);
-selectSharedSchedule();
+if (!selectSharedSchedule()) selectDefaultDate(n);
 renderSwitcher();
 updateDayNumbers();
 render();
@@ -975,9 +893,8 @@ document.addEventListener('touchstart', event => {
   if (event.touches.length !== 1 || document.querySelector('dialog[open]')) return;
 
   const target = event.target;
-  const inNavigation = target.closest('.page-nav');
-  if (!inNavigation && target.closest('a, button, input, select, textarea, label, summary, [contenteditable]')) return;
-  if (!inNavigation && !target.closest('#schedule-page, #attendance-page')) return;
+  if (target.closest('a, button, input, select, textarea, label, summary, [contenteditable]')) return;
+  if (!target.closest('#schedule, #attendance-page')) return;
 
   const {clientX, clientY} = event.touches[0];
   swipeStart = {x: clientX, y: clientY, onSchedule: Boolean(target.closest('#schedule'))};

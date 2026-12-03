@@ -39,7 +39,7 @@
 </head>
 <body>
 
-<div id="iosInstallHint" style="display:none;position:fixed;left:12px;right:12px;bottom:var(--page-nav-clearance);z-index:9999;background:var(--paper-card);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.28);font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+<div id="iosInstallHint" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));z-index:9999;background:var(--paper-card);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.28);font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
   <div style="font-weight:600;font-size:15px;margin-bottom:6px">Добавь расписание на экран «Домой»</div>
   <div style="line-height:1.45;color:var(--ink-soft)">В Safari нажми <b>Поделиться</b> → <b>На экран «Домой»</b>. После добавления оно будет открываться как отдельное приложение.</div>
   <button id="iosInstallClose" style="margin-top:10px;border:0;border-radius:9px;padding:8px 12px;background:var(--primary-action);color:var(--primary-on-action);font-weight:600">Понятно</button>
@@ -118,13 +118,6 @@
                   </svg>
                   Поделиться расписанием
                 </button></li>
-                <li><button id="ios-features-button" type="button" aria-haspopup="dialog" aria-controls="ios-features">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="5" y="2.5" width="14" height="19" rx="3"/>
-                    <path d="M10 6h4M8 11h8m-8 4h5"/>
-                  </svg>
-                  Виджет и эфир активности iOS
-                </button></li>
               </ul>
             </div>
           </div>
@@ -166,22 +159,6 @@
   <input id="share-url" type="url" readonly autofocus>
 </dialog>
 <p id="share-status" class="share-status" role="status"></p>
-
-<dialog id="ios-features" class="app-info ios-features" aria-labelledby="ios-features-title">
-  <form method="dialog">
-    <button class="app-info-close" type="submit" aria-label="Закрыть" autofocus>×</button>
-  </form>
-  <h2 id="ios-features-title">Виджет и эфир активности</h2>
-  <p id="ios-browser-note" class="app-info-description">Эти функции доступны в iOS-приложении «Расписание». В версии сайта виджет и эфир активности подключить нельзя.</p>
-  <div id="ios-native-controls" hidden>
-    <p class="app-info-description">Чтобы добавить виджет, удерживайте экран «Домой», нажмите «Изменить» → «Добавить виджет» и выберите «Расписание».</p>
-    <p class="app-info-description">Включите автозапуск, чтобы эфир появлялся на экране блокировки за два часа до первой пары. В день без занятий он не запускается.</p>
-    <button id="ios-auto-activity" class="app-info-contact" type="button" aria-pressed="false">Автозапуск эфира</button>
-    <button id="ios-stop-activity" class="app-info-contact" type="button" hidden>Завершить эфир</button>
-    <button id="ios-preview-activity" class="app-info-contact" type="button" hidden>Проверить эфир на 1 минуту</button>
-    <p id="ios-activity-status" class="app-info-description" role="status"></p>
-  </div>
-</dialog>
 
 <main id="schedule-page" aria-label="Расписание">
 <input type="radio" name="day" id="day-mon" class="hidden-radio" checked>
@@ -323,23 +300,6 @@
     </section>
   </div>
 </main>
-
-<nav class="page-nav" aria-label="Разделы приложения">
-  <a href="#timetable" aria-controls="schedule-page" aria-current="page">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="16" rx="3"/>
-      <path d="M7 3v4m10-4v4M3 10h18M8 14h.01m4 0h.01m4 0h.01M8 17.5h.01m4 0h.01m4 0h.01"/>
-    </svg>
-    Расписание
-  </a>
-  <a href="#attendance" aria-controls="attendance-page" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="9" cy="8" r="3.5"/>
-      <path d="M2.5 20v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2m.5-10 2 2 4-4"/>
-    </svg>
-    Посещаемость
-  </a>
-</nav>
 
 </body>
 </html>
