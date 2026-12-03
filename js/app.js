@@ -85,6 +85,46 @@ import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek 
         event.clientY < top || event.clientY > bottom) infoDialog.close();
   });
 
+  const iosBridge = window.webkit?.messageHandlers?.scheduleIOS;
+  const iosDialog = document.getElementById('ios-features');
+  const iosStatus = document.getElementById('ios-activity-status');
+  const iosAuto = document.getElementById('ios-auto-activity');
+  const iosStop = document.getElementById('ios-stop-activity');
+  const iosPreview = document.getElementById('ios-preview-activity');
+  let iosBusy = false;
+
+  document.getElementById('ios-features-button').addEventListener('click', () => {
+    iosDialog.showModal();
+    if (iosBridge) void iosAction('status');
+  });
+  iosDialog.addEventListener('close', () => menuToggle.focus({preventScroll: true}));
+  if (iosBridge) {
+    document.getElementById('ios-browser-note').hidden = true;
+    document.getElementById('ios-native-controls').hidden = false;
+    iosAuto.addEventListener('click', () => iosAction('toggleAuto'));
+    iosStop.addEventListener('click', () => iosAction('stop'));
+    iosPreview.addEventListener('click', () => iosAction('preview'));
+  }
+
+  async function iosAction(action) {
+    if (iosBusy) return;
+    iosBusy = true;
+    for (const button of [iosAuto, iosStop, iosPreview]) button.disabled = true;
+    iosStatus.textContent = '';
+    try {
+      const result = await iosBridge.postMessage({action});
+      iosStatus.textContent = result.message;
+      iosAuto.setAttribute('aria-pressed', String(result.autoEnabled));
+      iosStop.hidden = !result.active;
+      iosPreview.hidden = !result.preview;
+    } catch (error) {
+      iosStatus.textContent = error.message || 'Не удалось связаться с приложением.';
+    } finally {
+      iosBusy = false;
+      for (const button of [iosAuto, iosStop, iosPreview]) button.disabled = false;
+    }
+  }
+
   // ─── КОНФИГУРАЦИЯ ФАКУЛЬТЕТОВ ───────────────────────────────────
   const FACULTIES = [
     //   {
@@ -178,25 +218,25 @@ import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek 
   const scheduleStartTime = Date.parse(scheduleStart);
 
   function selectSharedSchedule() {
-    if (location.hash === '#attendance') return false;
+    if (location.hash === '#attendance') return;
     const params = new URLSearchParams(location.search);
     const group = params.get('group');
     const date = params.get('date');
-    if (!group || !isCalendarDate(date)) return false;
-
-    const elapsed = (Date.parse(date) - scheduleStartTime) / dayMs;
-    const sharedWeek = Math.floor(elapsed / 7);
-    const sharedDay = DAYS[elapsed % 7];
-    if (sharedWeek < 0 || sharedWeek > MAX || !sharedDay) return false;
-
+    if (!group || (!date && !iosBridge)) return;
     const faculty = FACULTIES.find(f => f.courses.some(c => c.groups.includes(group)));
-    if (!faculty) return false;
+    if (!faculty) return;
+    if (date) {
+      if (!isCalendarDate(date)) return;
+      const elapsed = (Date.parse(date) - scheduleStartTime) / dayMs;
+      const sharedWeek = Math.floor(elapsed / 7);
+      const sharedDay = DAYS[elapsed % 7];
+      if (sharedWeek < 0 || sharedWeek > MAX || !sharedDay) return;
+      set('week-' + sharedWeek);
+      set('day-' + sharedDay);
+    }
     state.faculty = faculty.id;
     state.course = faculty.courses.find(c => c.groups.includes(group)).id;
     state.group = group;
-    set('week-' + sharedWeek);
-    set('day-' + sharedDay);
-    return true;
   }
 
   const shareStatus = document.getElementById('share-status');
@@ -253,6 +293,11 @@ import { findScheduleRow, isCalendarDate, scheduleDays as DAYS, scheduleMaxWeek 
       `<button type="button" class="switcher-tab" aria-pressed="${g === state.group}" data-group="${g}">${g}</button>`
     ).join('');
     $('#schedule-group-label').textContent = `Группа ${state.group}`;
+    if (iosBridge) {
+      iosBridge.postMessage({action: 'sync', snapshot: iosScheduleSnapshot()}).catch(error => {
+        console.warn('Не удалось передать расписание виджету iOS:', error);
+      });
+    }
   }
 
   switcher.addEventListener('click', event => {
@@ -341,6 +386,33 @@ function splitLocation(subject, details) {
     details = clean(details);
   }
   return { subject, details, locations: [...new Set(locations)] };
+}
+
+function iosScheduleSnapshot() {
+  const plainText = document.createElement('template');
+  const lessons = [];
+  for (let week = 0; week <= MAX; week++) {
+    for (const [index, day] of DAYS.entries()) {
+      const row = findScheduleRow(state.group, day, week);
+      if (!row?.[3]?.length) continue;
+      const date = new Date(scheduleStartTime + (week * 7 + index) * dayMs).toISOString().slice(0, 10);
+      // Занятия проходят по времени Минска (UTC+3).
+      const midnight = Date.parse(`${date}T00:00:00+03:00`);
+      for (const [, number, , subject, details] of row[3]) {
+        if (!TIMES[number]) continue;
+        const [start, end] = TIMES[number];
+        const content = splitLocation(...splitSubject(subject, details));
+        plainText.innerHTML = content.subject.replace(/<br\s*\/?>/gi, ' ');
+        const title = plainText.content.textContent.trim();
+        if (!title) continue;
+        lessons.push({
+          date, subject: title, location: content.locations.join(' · '),
+          start: midnight + start * 60000, end: midnight + end * 60000
+        });
+      }
+    }
+  }
+  return {group: state.group, lessons: lessons.sort((a, b) => a.start - b.start)};
 }
 
 function parseSubjectForQuestions(subject, details) {
@@ -877,7 +949,8 @@ document.getElementById('schedule')?.addEventListener('click', e => {
 
 // ─── ИНИЦИАЛИЗАЦИЯ ────────────────────────────────────────────
 const n = new Date();
-if (!selectSharedSchedule()) selectDefaultDate(n);
+selectDefaultDate(n);
+selectSharedSchedule();
 renderSwitcher();
 updateDayNumbers();
 render();
@@ -949,10 +1022,9 @@ document.addEventListener('touchend', event => {
     updateDayNumbers();
     render();
   } else {
-    const inAttendance = location.hash === '#attendance';
-    if (inAttendance !== (dx > 0)) return;
+    if (location.hash !== '#attendance' || dx <= 0) return;
     if (event.cancelable) event.preventDefault();
-    location.hash = inAttendance ? '#timetable' : '#attendance';
+    location.hash = '#timetable';
   }
   navigator.vibrate?.(8);
 }, {passive: false});
